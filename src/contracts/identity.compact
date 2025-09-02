@@ -1,0 +1,49 @@
+// Privacy-preserving identity attestation circuit
+// Proves age >= 18 and location without revealing actual values
+
+circuit IdentityAttestation {
+    // Private inputs (hidden from verifier)
+    private field age;
+    private field location_code;
+    private field secret_salt;
+    
+    // Public inputs (visible to verifier)
+    public field commitment;
+    public field min_age;
+    
+    // Constraints
+    constraint age >= min_age;
+    constraint location_code >= 1 && location_code <= 195; // Valid country codes
+    
+    // Commitment verification (Pedersen commitment)
+    constraint commitment == pedersen_hash(age, location_code, secret_salt);
+    
+    // Output: proof that user meets criteria without revealing data
+    return true;
+}
+
+// Contract state for storing attestations
+contract IdentityRegistry {
+    mapping(address => bool) public verified_users;
+    mapping(address => field) public user_commitments;
+    
+    event UserVerified(address indexed user, field commitment);
+    
+    function verify_identity(
+        field commitment,
+        proof identity_proof
+    ) public {
+        // Verify the ZK proof
+        require(verify_proof(identity_proof, commitment, 18), "Invalid proof");
+        
+        // Store verification
+        verified_users[msg.sender] = true;
+        user_commitments[msg.sender] = commitment;
+        
+        emit UserVerified(msg.sender, commitment);
+    }
+    
+    function is_verified(address user) public view returns (bool) {
+        return verified_users[user];
+    }
+}
